@@ -19,4 +19,3 @@ deploy-dev:
   - if: $CI_PIPELINE_SOURCE == "pipeline"
     when: always
   - when: never
- 
