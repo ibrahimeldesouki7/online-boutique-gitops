@@ -9,11 +9,11 @@ deploy-dev:
     - git config --global user.name gitlabci-bot
     - git config --global user.email gitlabci-bot@online-boutique.com 
   script:
-    - git checkout main
+    - git checkout master
     - yq -i "(.images[] | select(.name == \"$MS_NAME\") | .newTag) = \"$MS_VERSION\"" overlays/dev/kustomization.yaml
     - git add overlays/dev/kustomization.yaml
     - git commit -m "Update $MS_NAME to version $MS_VERSION"
-    - git push -o ci.skip "https://${GIT_PUSH_USERNAME}:${GIT_PUSH_PASSWORD}@gitlab.com/twn-devsecops-bootcamp/latest/online-boutique-gitops.git"
+    - git push -o ci.skip "https://${GIT_PUSH_USERNAME}:${GIT_PUSH_PASSWORD}@gitlab.com//latest/online-boutique-gitops.git"
     
   rules:
   - if: $CI_PIPELINE_SOURCE == "pipeline"
