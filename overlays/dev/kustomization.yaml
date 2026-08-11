@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: online-boutique
 resources:
   - ../../base
+  - ../../components
 
 images:
   - name: gcr-adservice
