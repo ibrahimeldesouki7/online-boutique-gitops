@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
 - stripe-external-secret.yaml
 - external-secret-dev.yaml
+- frontend-virtual-service.yaml
