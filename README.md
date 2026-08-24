@@ -1,93 +1,261 @@
-# online-boutique-gitops
+# Online Boutique — GitOps
 
+[![Pipeline Status](https://img.shields.io/badge/pipeline-passing-brightgreen)](#)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](#license)
+[![ArgoCD](https://img.shields.io/badge/GitOps-ArgoCD-orange)](#)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-1.28%2B-326ce5)](#)
 
+A GitOps-driven deployment pipeline for the **Online Boutique** microservices
+demo application, secured end-to-end with DevSecOps practices — automated
+scanning, policy enforcement, and continuous delivery via Kubernetes manifests
+managed declaratively in Git.
 
-## Getting started
+This repository is the **single source of truth** for the desired state of
+the cluster. Any change merged here is automatically reconciled into the
+target environment by the GitOps controller (ArgoCD/Flux) — no manual
+`kubectl apply` required.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Table of Contents
 
-## Add your files
+- [Architecture](#architecture)
+- [Repository Structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+- [GitOps Workflow](#gitops-workflow)
+- [Security & DevSecOps](#security--devsecops)
+- [CI/CD Pipeline](#cicd-pipeline)
+- [Environments](#environments)
+- [Monitoring & Observability](#monitoring--observability)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+---
+
+## Architecture
+
+The **Online Boutique** app is a cloud-native microservices demo consisting
+of 11 independent services communicating over gRPC, deployed to Kubernetes
+and reconciled continuously via GitOps.
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/twn-devsecops-bootcamp/latest/online-boutique-gitops.git
-git branch -M main
-git push -uf origin main
+┌─────────────┐      push       ┌──────────────┐     sync/reconcile    ┌─────────────┐
+│  Developer  │ ───────────────▶│  Git Repo    │ ─────────────────────▶│  ArgoCD /   │
+│  (feature   │                 │ (this repo)  │                       │  Flux       │
+│   branch)   │                 └──────────────┘                       └──────┬──────┘
+└─────────────┘                        │                                      │
+                                        │ CI: build, scan, push image          │ apply
+                                        ▼                                      ▼
+                                ┌──────────────┐                       ┌─────────────┐
+                                │  Container    │                      │ Kubernetes  │
+                                │  Registry     │                      │  Cluster    │
+                                └──────────────┘                       └─────────────┘
 ```
 
-## Integrate with your tools
+**Core services:** `frontend`, `cartservice`, `productcatalogservice`,
+`currencyservice`, `paymentservice`, `shippingservice`, `emailservice`,
+`checkoutservice`, `recommendationservice`, `adservice`, `loadgenerator`.
 
-- [ ] [Set up project integrations](https://gitlab.com/twn-devsecops-bootcamp/latest/online-boutique-gitops/-/settings/integrations)
+---
 
-## Collaborate with your team
+## Repository Structure
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+```
+online-boutique-gitops/
+├── apps/                      # ArgoCD/Flux Application definitions
+│   ├── dev/
+│   ├── staging/
+│   └── production/
+├── manifests/                 # Raw Kubernetes manifests / Helm charts
+│   ├── base/                  # Kustomize base resources
+│   └── overlays/
+│       ├── dev/
+│       ├── staging/
+│       └── production/
+├── helm/                      # Helm charts (if applicable)
+│   └── online-boutique/
+├── policies/                  # OPA/Gatekeeper, Kyverno security policies
+├── pipelines/                 # CI pipeline definitions (GitLab CI, GitHub Actions)
+│   └── .gitlab-ci.yml
+├── scripts/                   # Helper automation scripts
+├── docs/                      # Architecture diagrams, runbooks
+└── README.md
+```
 
-## Test and Deploy
+> **Note:** Adjust this tree to match your actual folder layout — update this
+> section once the repo structure is finalized.
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Prerequisites
 
-***
+| Tool | Version | Purpose |
+|---|---|---|
+| [kubectl](https://kubernetes.io/docs/tasks/tools/) | ≥ 1.28 | Cluster interaction |
+| [Helm](https://helm.sh/) | ≥ 3.12 | Package management |
+| [ArgoCD CLI](https://argo-cd.readthedocs.io/en/stable/cli_installation/) or [Flux CLI](https://fluxcd.io/flux/installation/) | latest | GitOps sync |
+| [Kustomize](https://kustomize.io/) | ≥ 5.0 | Manifest overlays |
+| Docker / Podman | latest | Local image builds |
+| A running Kubernetes cluster | — | GKE, EKS, AKS, or local (kind/minikube) |
 
-# Editing this README
+---
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Getting Started
 
-## Suggestions for a good README
+### 1. Clone the repository
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```bash
+git clone https://gitlab.com/<your-namespace>/online-boutique-gitops.git
+cd online-boutique-gitops
+```
 
-## Name
-Choose a self-explaining name for your project.
+### 2. Bootstrap the GitOps controller
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+# ArgoCD example
+kubectl create namespace argocd
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### 3. Point ArgoCD/Flux at this repository
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```bash
+argocd app create online-boutique \
+  --repo https://gitlab.com/<your-namespace>/online-boutique-gitops.git \
+  --path manifests/overlays/dev \
+  --dest-server https://kubernetes.default.svc \
+  --dest-namespace online-boutique \
+  --sync-policy automated
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### 4. Verify the sync
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+argocd app get online-boutique
+kubectl get pods -n online-boutique
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+---
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## GitOps Workflow
+
+1. Create a feature branch from `develop`.
+2. Modify manifests/Helm values under the appropriate `overlays/<env>` path.
+3. Open a Merge Request — CI automatically lints, validates, and scans changes.
+4. On approval and merge, the GitOps controller detects the diff and
+   reconciles the cluster automatically.
+5. Promote changes across environments (`dev` → `staging` → `production`) by
+   merging into the corresponding environment branch or updating the target
+   overlay path.
+
+```
+feature/* ──MR──▶ develop ──promote──▶ staging ──promote──▶ main (production)
+```
+
+---
+
+## Security & DevSecOps
+
+This pipeline embeds security at every stage ("shift-left"):
+
+- **Static Application Security Testing (SAST)** on source code changes.
+- **Container image scanning** (e.g., Trivy/Grype) before pushing to the registry.
+- **Software Composition Analysis (SCA)** for dependency vulnerabilities.
+- **Kubernetes manifest scanning** (e.g., kube-linter, Checkov) to catch
+  misconfigurations before deployment.
+- **Policy-as-Code** enforcement via OPA/Gatekeeper or Kyverno (e.g., no
+  privileged containers, mandatory resource limits, disallowed `latest` tags).
+- **Secrets management** via Sealed Secrets / External Secrets Operator —
+  **no plaintext secrets are ever committed to this repository.**
+- **Image signing & verification** (e.g., Cosign) to ensure supply-chain integrity.
+
+> ⚠️ **Never commit credentials, tokens, kubeconfig files, or `.env` files.**
+> See [`.gitignore`](.gitignore) for excluded patterns.
+
+---
+
+## CI/CD Pipeline
+
+Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml), the pipeline runs the
+following stages on every push/MR:
+
+| Stage | Description |
+|---|---|
+| `lint` | YAML/Helm lint, `kubeval`/`kubeconform` schema validation |
+| `sast` | Static code analysis |
+| `build` | Build & tag container images |
+| `scan` | Container + dependency vulnerability scanning |
+| `push` | Push signed images to the container registry |
+| `deploy` | Update manifest/Helm values and let GitOps reconcile |
+
+---
+
+## Environments
+
+| Environment | Branch / Path | Cluster | Sync Policy |
+|---|---|---|---|
+| Development | `manifests/overlays/dev` | `dev-cluster` | Automated |
+| Staging | `manifests/overlays/staging` | `staging-cluster` | Automated |
+| Production | `manifests/overlays/production` | `prod-cluster` | Manual approval |
+
+---
+
+## Monitoring & Observability
+
+- **Metrics:** Prometheus + Grafana dashboards
+- **Logging:** Loki / EFK stack
+- **Tracing:** OpenTelemetry / Jaeger
+- **GitOps health:** ArgoCD UI / Flux notifications to Slack
+
+---
+
+## Troubleshooting
+
+<details>
+<summary>App stuck in <code>OutOfSync</code></summary>
+
+```bash
+argocd app diff online-boutique
+argocd app sync online-boutique --force
+```
+</details>
+
+<details>
+<summary>Pods in <code>CrashLoopBackOff</code></summary>
+
+```bash
+kubectl logs <pod-name> -n online-boutique --previous
+kubectl describe pod <pod-name> -n online-boutique
+```
+</details>
+
+---
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+1. Fork the repo and create your branch: `git checkout -b feature/my-change`
+2. Commit your changes with clear messages.
+3. Ensure CI passes (lint, scan, validate).
+4. Open a Merge Request against `develop`.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Please review [`CONTRIBUTING.md`](CONTRIBUTING.md) (if present) for detailed
+guidelines and coding standards.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is based on Google's [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo)
+demo application and is distributed under the [Apache License 2.0](LICENSE).
+
+---
+
+## Maintainers
+
+| Name | Role | Contact |
+|---|---|---|
+| — | DevSecOps Lead | — |
+
+> Maintained as part of an internal DevSecOps GitOps reference implementation.

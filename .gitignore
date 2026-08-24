@@ -1,0 +1,129 @@
+##############################################
+# Online Boutique GitOps — .gitignore
+##############################################
+
+## ---- Secrets & credentials (NEVER commit) ----
+*.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+*secret*.yaml
+*secrets*.yaml
+!sealed-secret*.yaml
+kubeconfig*
+*.kubeconfig
+.kube/
+**/vault-token
+*.credentials
+credentials.json
+gcp-key*.json
+aws-credentials*
+service-account*.json
+
+## ---- Kubernetes / Helm ----
+charts/*.tgz
+**/charts/*.tgz
+.helm/
+Chart.lock
+*.orig.yaml
+*-generated.yaml
+kustomization.yaml.bak
+
+## ---- Terraform ----
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+## ---- Ansible ----
+*.retry
+.vault_pass
+
+## ---- Docker ----
+*.tar
+docker-compose.override.yml
+.docker/
+
+## ---- CI/CD ----
+.gitlab-ci-local/
+.gitlab/.cache/
+ci-artifacts/
+*.log
+
+## ---- Security scan reports (generated, not versioned) ----
+trivy-report*.json
+trivy-report*.sarif
+grype-report*.json
+sast-report*.json
+dependency-scan-report*.json
+container-scan-report*.json
+*.sarif
+gl-*-report.json
+gl-*-report.sarif
+
+## ---- OS-specific ----
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+## ---- Editor / IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+*.sublime-workspace
+*.sublime-project
+
+## ---- Node / tooling (if scripts use JS tooling) ----
+node_modules/
+npm-debug.log*
+yarn-error.log*
+package-lock.json.bak
+
+## ---- Python (if automation scripts use Python) ----
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+## ---- Local overrides / scratch ----
+*.local.yaml
+*.local.yml
+local-values.yaml
+values-local.yaml
+scratch/
+tmp/
+temp/
+.cache/
+
+## ---- Backup files ----
+*.bak
+*.backup
+*.old
+
+## ---- Archives (avoid committing large binaries) ----
+*.zip
+*.tar.gz
+*.tgz.bak
