@@ -77,8 +77,8 @@ online-boutique-gitops/
 ├── helm/                      # Helm charts (if applicable)
 │   └── online-boutique/
 ├── policies/                  # OPA/Gatekeeper, Kyverno security policies
-├── pipelines/                 # CI pipeline definitions (GitLab CI, GitHub Actions)
-│   └── .gitlab-ci.yml
+├──  .github/workflows/         # GitHub Actions workflow definitions
+│   └── update-dev-image.yml
 ├── scripts/                   # Helper automation scripts
 ├── docs/                      # Architecture diagrams, runbooks
 └── README.md
@@ -107,7 +107,7 @@ online-boutique-gitops/
 ### 1. Clone the repository
 
 ```bash
-git clone https://gitlab.com/<your-namespace>/online-boutique-gitops.git
+git clone https://github.com/ibrahimeldesouki7/online-boutique-gitops.git
 cd online-boutique-gitops
 ```
 
@@ -123,7 +123,7 @@ kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/st
 
 ```bash
 argocd app create online-boutique \
-  --repo https://gitlab.com/<your-namespace>/online-boutique-gitops.git \
+  --repo https://github.com/ibrahimeldesouki7/online-boutique-gitops.git \
   --path manifests/overlays/dev \
   --dest-server https://kubernetes.default.svc \
   --dest-namespace online-boutique \
@@ -178,17 +178,17 @@ This pipeline embeds security at every stage ("shift-left"):
 
 ## CI/CD Pipeline
 
-Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml), the pipeline runs the
+Defined in [`.github/workflows/update-dev-image.yml`](.github/workflows/update-dev-image.yml), the workflow runs the
 following stages on every push/MR:
 
 | Stage | Description |
 |---|---|
-| `lint` | YAML/Helm lint, `kubeval`/`kubeconform` schema validation |
-| `sast` | Static code analysis |
-| `build` | Build & tag container images |
-| `scan` | Container + dependency vulnerability scanning |
-| `push` | Push signed images to the container registry |
-| `deploy` | Update manifest/Helm values and let GitOps reconcile |
+| `update-dev-overlay` | Update image URI/tag in `overlays/dev/kustomization.yaml` and render with Kustomize |
+| `commit` | Commit and push the manifest change to `master` |
+
+
+
+
 
 ---
 
