@@ -46,7 +46,7 @@ and reconciled continuously via GitOps.
 │  (feature   │                 │ (this repo)  │                       │  Flux       │
 │   branch)   │                 └──────────────┘                       └──────┬──────┘
 └─────────────┘                        │                                      │
-                                        │ CI: build, scan, push image          │ apply
+                                        │ CI in app repository: build and push image          │ apply
                                         ▼                                      ▼
                                 ┌──────────────┐                       ┌─────────────┐
                                 │  Container    │                      │ Kubernetes  │
