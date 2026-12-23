@@ -1,0 +1,71 @@
+name: Update development image via GitOps
+on:
+  repository_dispatch:
+    types: [image-updated]
+  workflow_dispatch:
+    inputs:
+      image_alias:
+        description: Kustomize image alias
+        required: true
+        default: gcr-adservice
+        type: string
+      image_uri:
+        description: Full image URI
+        required: true
+        type: string
+      image_tag:
+        description: Immutable image tag
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: gitops-dev-image-update
+  cancel-in-progress: false
+jobs:
+  update-dev-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Resolve image metadata
+        id: image
+        env:
+          DISPATCH_ALIAS: ${{ github.event.client_payload.image_alias }}
+          DISPATCH_URI: ${{ github.event.client_payload.image_uri }}
+          DISPATCH_TAG: ${{ github.event.client_payload.image_tag }}
+          INPUT_ALIAS: ${{ inputs.image_alias }}
+          INPUT_URI: ${{ inputs.image_uri }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          echo "alias=${DISPATCH_ALIAS:-$INPUT_ALIAS}" >> "$GITHUB_OUTPUT"
+          echo "uri=${DISPATCH_URI:-$INPUT_URI}" >> "$GITHUB_OUTPUT"
+          echo "tag=${DISPATCH_TAG:-$INPUT_TAG}" >> "$GITHUB_OUTPUT"
+          test -n "${DISPATCH_ALIAS:-$INPUT_ALIAS}"
+          test -n "${DISPATCH_URI:-$INPUT_URI}"
+          test -n "${DISPATCH_TAG:-$INPUT_TAG}"
+      - name: Install yq
+        run: |
+          sudo curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64 -o /usr/local/bin/yq
+          sudo chmod +x /usr/local/bin/yq
+      - name: Update image URI and tag
+        env:
+          IMAGE_ALIAS: ${{ steps.image.outputs.alias }}
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          yq -i '(.images[] | select(.name == strenv(IMAGE_ALIAS)) | .newName) = strenv(IMAGE_URI)' overlays/dev/kustomization.yaml
+          yq -i '(.images[] | select(.name == strenv(IMAGE_ALIAS)) | .newTag) = strenv(IMAGE_TAG)' overlays/dev/kustomization.yaml
+          kubectl kustomize overlays/dev >/dev/null
+      - name: Commit and push GitOps change
+        env:
+          IMAGE_ALIAS: ${{ steps.image.outputs.alias }}
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          if git diff --quiet; then echo "No manifest change required."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add overlays/dev/kustomization.yaml
+          git commit -m "chore(gitops): update $IMAGE_ALIAS to $IMAGE_TAG"
+          git push
